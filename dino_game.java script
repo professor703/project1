@@ -1,0 +1,203 @@
+#dino_game
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chrome Dino Game in JavaScript</title>
+    <style>
+        body {
+            margin: 0;
+            background: #f7f7f7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: sans-serif;
+        }
+        canvas {
+            background: #fff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="gameCanvas" width="800" height="300"></canvas>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Game variables
+    let score = 0;
+    let highScore = 0;
+    let gameSpeed = 5;
+    let isGameOver = false;
+
+    // Dino object
+    const dino = {
+        x: 50,
+        y: 220,
+        width: 30,
+        height: 40,
+        vy: 0,
+        gravity: 0.6,
+        jumpForce: -10,
+        isJumping: false,
+        draw() {
+            ctx.fillStyle = "#535353";
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+        },
+        update() {
+            this.vy += this.gravity;
+            this.y += this.vy;
+
+            // Ground collision
+            if (this.y > 220) {
+                this.y = 220;
+                this.vy = 0;
+                this.isJumping = false;
+            }
+        },
+        jump() {
+            if (!this.isJumping) {
+                this.vy = this.jumpForce;
+                this.isJumping = true;
+            }
+        }
+    };
+
+    // Obstacles array
+    let obstacles = [];
+    let obstacleTimer = 0;
+    let nextObstacleTime = 100;
+
+    class Obstacle {
+        constructor() {
+            this.width = 20 + Math.random() * 20;
+            this.height = 30 + Math.random() * 25;
+            this.x = canvas.width;
+            this.y = 260 - this.height;
+        }
+        draw() {
+            ctx.fillStyle = "#535353";
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+        }
+        update() {
+            this.x -= gameSpeed;
+        }
+    }
+
+    // Controls
+    window.addEventListener("keydown", (e) => {
+        if (e.code === "Space" || e.code === "ArrowUp") {
+            e.preventDefault();
+            if (isGameOver) {
+                resetGame();
+            } else {
+                dino.jump();
+            }
+        }
+    });
+
+    canvas.addEventListener("click", () => {
+        if (isGameOver) {
+            resetGame();
+        } else {
+            dino.jump();
+        }
+    });
+
+    function resetGame() {
+        score = 0;
+        gameSpeed = 5;
+        obstacles = [];
+        isGameOver = false;
+        loop();
+    }
+
+    // AABB Collision Detection
+    function checkCollision(rect1, rect2) {
+        return (
+            rect1.x < rect2.x + rect2.width &&
+            rect1.x + rect1.width > rect2.x &&
+            rect1.y < rect2.y + rect2.height &&
+            rect1.y + rect1.height > rect2.y
+        );
+    }
+
+    // Main game loop
+    function loop() {
+        if (isGameOver) return;
+
+        // Clear screen
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Draw ground line
+        ctx.strokeStyle = "#535353";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 260);
+        ctx.lineTo(canvas.width, 260);
+        ctx.stroke();
+
+        // Update and draw dino
+        dino.update();
+        dino.draw();
+
+        // Handle obstacles spawn
+        obstacleTimer++;
+        if (obstacleTimer >= nextObstacleTime) {
+            obstacles.push(new Obstacle());
+            obstacleTimer = 0;
+            nextObstacleTime = Math.floor(Math.random() * 50) + 60; // Random interval
+        }
+
+        // Update and draw obstacles
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            obstacles[i].update();
+            obstacles[i].draw();
+
+            // Check collision
+            if (checkCollision(dino, obstacles[i])) {
+                isGameOver = true;
+            }
+
+            // Remove off-screen obstacles and increase score
+            if (obstacles[i].x + obstacles[i].width < 0) {
+                obstacles.splice(i, 1);
+                score += 10;
+                if (score > highScore) highScore = score;
+                gameSpeed += 0.1; // Gradually increase difficulty
+            }
+        }
+
+        // Draw Score and High Score
+        ctx.fillStyle = "#535353";
+        ctx.font = "16px sans-serif";
+        ctx.fillText(`SCORE: ${score}`, canvas.width - 120, 30);
+        ctx.fillText(`HIGH: ${highScore}`, canvas.width - 240, 30);
+
+        // Game Over Screen Overlay
+        if (isGameOver) {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#fff";
+            ctx.font = "30px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 10);
+            ctx.font = "16px sans-serif";
+            ctx.fillText("Press Space or Click to Restart", canvas.width / 2, canvas.height / 2 + 25);
+            ctx.textAlign = "left"; 
+            return;
+        }
+
+        requestAnimationFrame(loop);
+    }
+
+    loop();
+</script>
+
+</body>
+</html>
